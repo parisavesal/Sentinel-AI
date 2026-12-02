@@ -50,6 +50,12 @@ For a smaller CPU-only PyTorch install on supported platforms, install `torch==2
 - **Reproduce an example:** `curl -X POST http://127.0.0.1:8000/predict -H 'Content-Type: application/json' --data-binary @docs/example_request.json`
 - **Optional Docker:** `docker build -t sentinel-ai .` and `docker run --rm -p 127.0.0.1:8000:8000 sentinel-ai`.
 
+## Browser inference lab
+
+The browser prototype exports the bundled selected gradient-boosting model (numeric trees, sigmoid calibration, reference threshold and training sensor medians). The user can load a simulated example or a 24-row CSV, compute risk and sensor sensitivities locally, visualize a sensor history, and download a prediction report. No API key, server inference or data upload is required.
+
+To reproduce the static build, install the pinned Python dependencies, run `python -m sentinel.export_browser browser_build`, then `node browser/parity.mjs browser_build` (Node 22). The GitHub Actions workflow assembles the site and checks browser-equivalent JavaScript predictions against Python on reference, held-out and shifted synthetic windows. The deployment job is gated on successful parity tests. Configure Settings → Pages → Source → GitHub Actions to publish. Until deployment succeeds, no live URL is claimed. No user adoption has been measured. Browser predictions remain a synthetic-data demonstration, not a real equipment assessment.
+
 ## Modeling decisions
 
 | Component | Implementation |
