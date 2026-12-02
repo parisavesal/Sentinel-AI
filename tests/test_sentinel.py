@@ -38,3 +38,35 @@ def test_api_valid_invalid():
 def test_dashboard():
     response=TestClient(app).get('/')
     assert response.status_code==200 and 'Maintenance intelligence' in response.text and '__METRICS__' not in response.text
+
+
+@pytest.mark.parametrize("bad_readings", [
+    [[0.0] * 6] * 23,
+    [[0.0] * 6] * 25,
+    [[0.0] * 5] * 24,
+    [[0.0] * 7] * 24,
+    [[1e7] * 6] * 24,
+])
+def test_api_rejects_bad_shape_or_bounds(bad_readings):
+    assert TestClient(app).post('/predict', json={'readings': bad_readings}).status_code == 422
+
+
+def test_feature_order_and_constant_channels():
+    from sentinel.data import FEATURE_NAMES
+    x = np.broadcast_to(np.arange(6, dtype=np.float32), (2, WINDOW, 6)).copy()
+    result = features(x)
+    assert len(FEATURE_NAMES) == 42
+    assert np.array_equal(result[:, :6], x[:, 0, :])
+    assert np.allclose(result[:, 6:12], 0)
+    assert np.allclose(result[:, 30:42], 0)
+
+
+def test_metrics_consistent_with_confusion_matrix():
+    report = TestClient(app).get('/metrics').json()
+    selected = report['selected']
+    metric = report['test'][selected]
+    (tn, fp), (fn, tp) = metric['confusion']
+    assert tn + fp + fn + tp == report['splits']['test']['windows']
+    assert tp + fn == report['splits']['test']['positives']
+    assert metric['precision'] == pytest.approx(tp / (tp + fp))
+    assert metric['recall'] == pytest.approx(tp / (tp + fn))
