@@ -6,5 +6,7 @@ RUN pip install --no-cache-dir torch==2.10.0 --index-url https://download.pytorc
 COPY sentinel sentinel
 COPY artifacts artifacts
 COPY docs docs
+RUN useradd --create-home --uid 10001 sentinel
+USER sentinel
 EXPOSE 8000
 CMD ["uvicorn","sentinel.api:app","--host","0.0.0.0","--port","8000"]
