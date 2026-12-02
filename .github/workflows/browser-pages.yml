@@ -1,0 +1,67 @@
+name: Browser inference and Pages
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install inference dependencies
+        run: |
+          python -m pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy==2.3.5 scikit-learn==1.8.0 joblib==1.5.3
+      - name: Export reference model
+        run: python -m sentinel.export_browser browser_build
+      - name: Verify browser parity
+        run: node browser/parity.mjs browser_build
+      - name: Assemble static site
+        run: |
+          mkdir -p site
+          cp browser/index.html browser/inference.mjs browser_build/model.json browser_build/examples.json site/
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('docs/dashboard.html').read_text()
+          s=s.replace('<h2>Live inference API</h2>','<h2>Local inference API (offline reference)</h2>')
+          s=s.replace('<button id="run">Run model</button>','<button id="run" disabled>API unavailable in static benchmark</button>')
+          Path('site/benchmark.html').write_text(s)
+          PY
+      - name: Upload preview for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinel-browser-preview
+          path: site
+      - name: Upload Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish verified site
+        id: deployment
+        uses: actions/deploy-pages@v4
